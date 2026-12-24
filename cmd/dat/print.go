@@ -8,7 +8,7 @@ import (
 )
 
 // printTable renders tab as an aligned grid: equal column widths,
-// cells wrapped within their column. For TRS input the schema line
+// cells wrapped within their column. For ASV input the schema line
 // is shown as a second header row.
 func printTable(w io.Writer, tab *Table, maxWidth int) error {
 	ncols := len(tab.Header)

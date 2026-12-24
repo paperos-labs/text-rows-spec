@@ -1,9 +1,11 @@
-# TRS — Text Rows Specification
+# ASV — ASCII-Separated Values
 
 Version: draft-6
 Status: proposal
+Media type: `text/rows`
+File extension: `.asv`
 
-TRS is a flat, record-oriented data format in the family of CSV (more
+ASV is a flat, record-oriented data format in the family of CSV (more
 specifically TSV), but built from ASCII control characters that already
 exist for exactly this purpose:
 
@@ -14,7 +16,7 @@ exist for exactly this purpose:
 | NAK  | Negative-Ack      | `0x15` | positive-null sentinel        |
 | SUB  | Substitute        | `0x1A` | lossy-replacement marker      |
 
-TRS has **no quotes and no escapes**. Structure is unambiguous because the
+ASV has **no quotes and no escapes**. Structure is unambiguous because the
 separator bytes cannot legally appear inside field data.
 
 ## Why NAK instead of NUL
@@ -56,8 +58,8 @@ Encoding notes:
   TSV ("the number of tabs per line must be constant").
 - Text fields are UTF-8. All multibyte sequences are `>= 0x80`, so they can
   never collide with structural bytes (`< 0x20`).
-- `CR`, `LF`, and `TAB` are ordinary data bytes in TRS. Newlines carry no
-  meaning; RS does. This makes TRS immune to CRLF/LF translation bugs.
+- `CR`, `LF`, and `TAB` are ordinary data bytes in ASV. Newlines carry no
+  meaning; RS does. This makes ASV immune to CRLF/LF translation bugs.
 - NUL (`0x00`) has no defined role. It is a legal (if unwise) data byte;
   authors are advised to avoid it for C-tooling friendliness.
 
@@ -81,10 +83,10 @@ type = "text" / "binary"
 - `binary` — the column holds arbitrary bytes, hex-encoded (see below).
 
 The two header records must declare the same number of fields. Types are
-declared in-band, so a TRS stream is self-describing with no sidecar file.
+declared in-band, so a ASV stream is self-describing with no sidecar file.
 
 **Nullability is an application-level property** of a column, declared
-outside TRS — but the format's rule is strict: a nullable column indicates
+outside ASV — but the format's rule is strict: a nullable column indicates
 null with NAK, and NEVER with an empty field (an empty field always means
 the type's zero value, see below).
 
@@ -172,7 +174,7 @@ US (0x1F) -> SUB (0x1A)
 RS (0x1E) -> SUB (0x1A)
 ```
 
-This is intentionally **lossy**. TRS does not escape; if a text field would
+This is intentionally **lossy**. ASV does not escape; if a text field would
 have contained a structural byte, the data was mistyped (it should have been
 binary). SUB makes the corruption visible instead of silently re-framing the
 record. Round-tripping is exact only for fields that are legal text or
@@ -247,7 +249,7 @@ be typed binary.
 
 ## Comparison with CSV
 
-| Property          | CSV                          | TRS                              |
+| Property          | CSV                          | ASV                              |
 |-------------------|------------------------------|----------------------------------|
 | Field separator   | `,`                          | US `0x1F`                        |
 | Record separator  | CRLF/LF (dialect-dependent)  | RS `0x1E`, line-ending-proof     |
@@ -269,7 +271,7 @@ US, compare each field to NAK.
 ```js
 const US = "\x1f", RS = "\x1e", NAK = "\x15";
 
-function parseTRS(text) {
+function parseASV(text) {
   if (text === "") throw new Error("empty stream: nameline required");
   const records = text.split(RS);
   const names = records.shift().split(US); // nameline: column names
@@ -293,10 +295,10 @@ field is returned as the `Null` constant, never as `""` (empty means the
 type's zero value).
 
 ```go
-// Package trs is a reference implementation of the TRS (Text Rows
-// Specification): a flat, record-oriented format framed with US (0x1F)
+// Package asv is a reference implementation of the ASV (ASCII-Separated
+// Values) specification: a flat, record-oriented format framed with US (0x1F)
 // and RS (0x1E), with NAK (0x15) as the positive-null sentinel.
-package trs
+package asv
 
 import (
 	"bytes"
@@ -318,13 +320,13 @@ const (
 
 // Errors returned by Read and ReadAll.
 var (
-	ErrEmptyStream  = errors.New("trs: empty stream: nameline required")
-	ErrNoSchemaLine = errors.New("trs: missing schema line")
-	ErrTrailingRS   = errors.New("trs: trailing RS")
-	ErrSchema       = errors.New("trs: invalid header")
-	ErrFieldCount   = errors.New("trs: record field count != nameline")
-	ErrEmbeddedNAK  = errors.New("trs: embedded NAK")
-	ErrBadHex       = errors.New("trs: invalid hex in binary field")
+	ErrEmptyStream  = errors.New("asv: empty stream: nameline required")
+	ErrNoSchemaLine = errors.New("asv: missing schema line")
+	ErrTrailingRS   = errors.New("asv: trailing RS")
+	ErrSchema       = errors.New("asv: invalid header")
+	ErrFieldCount   = errors.New("asv: record field count != nameline")
+	ErrEmbeddedNAK  = errors.New("asv: embedded NAK")
+	ErrBadHex       = errors.New("asv: invalid hex in binary field")
 )
 
 // Column is one entry of the header: a nameline name paired with its
@@ -334,7 +336,7 @@ type Column struct {
 	Type string
 }
 
-// Reader reads TRS records. It mirrors the interface of
+// Reader reads ASV records. It mirrors the interface of
 // encoding/csv.Reader.
 type Reader struct {
 	stream  []byte
@@ -469,7 +471,7 @@ func isHex(b []byte) bool {
 Usage — the worked example from above:
 
 ```go
-rd := trs.NewReader(strings.NewReader(stream))
+rd := asv.NewReader(strings.NewReader(stream))
 for {
 	rec, err := rd.Read()
 	if errors.Is(err, io.EOF) {
@@ -478,8 +480,8 @@ for {
 	if err != nil {
 		return err
 	}
-	// rec[0] == "alice", rec[1] == trs.Null, rec[2] == "00ff00"
-	// rec[1] == trs.Null  -> positive null (NAK)
+	// rec[0] == "alice", rec[1] == asv.Null, rec[2] == "00ff00"
+	// rec[1] == asv.Null  -> positive null (NAK)
 	// rec[1] == ""        -> zero value (empty field)
 }
 ```
@@ -519,28 +521,28 @@ func sanitize(b []byte) []byte {
 
 ## Tools
 
-`cmd/dat` is a bat-like viewer and converter for TRS (and CSV/TSV):
+`cmd/dat` is a bat-like viewer and converter for ASV (and CSV/TSV):
 
 ```sh
-go run ./cmd/dat/ file.trs            # aligned table (stdin if no file)
+go run ./cmd/dat/ file.asv            # aligned table (stdin if no file)
 dat -from csv -to tsv < data.csv      # convert; flags precede the file
-dat -from auto -max-width 30 file.trs # wrap cells at 30 runes (default 40)
+dat -from auto -max-width 30 file.asv # wrap cells at 30 runes (default 40)
 ```
 
 - **Table**: equal column widths from the widest cell; cells wrap
   (word boundaries, hard-breaking long words) within their column.
-  Nulls display as `<null>`; for TRS input the schema line is shown as a
+  Nulls display as `<null>`; for ASV input the schema line is shown as a
   second header row. `-max-width 0` disables wrapping.
-- **TRS → CSV** (RFC 4180, CRLF): nulls have no CSV form and write as
+- **ASV → CSV** (RFC 4180, CRLF): nulls have no CSV form and write as
   empty fields (indistinguishable from zero values); binary columns keep
   their hex representation.
-- **TRS/CSV → TSV** (IANA): fields containing TAB or NEWLINE are
+- **ASV/CSV → TSV** (IANA): fields containing TAB or NEWLINE are
   JSON-encoded (`"has\ttab"`); nulls write as empty, like CSV.
-- **CSV/TSV → TRS**: all columns become `text` (neither format carries
+- **CSV/TSV → ASV**: all columns become `text` (neither format carries
   types); US/RS/NAK in a field are SUB-sanitized per the serialization
   rules. TSV fields that are valid JSON strings are decoded; invalid
   JSON is kept literally.
-- `-from auto` (default) detects TRS by the presence of US/RS, TSV by a
+- `-from auto` (default) detects ASV by the presence of US/RS, TSV by a
   TAB in the first line, otherwise CSV.
 
 ## Open questions
@@ -559,8 +561,8 @@ dat -from auto -max-width 30 file.trs # wrap cells at 30 runes (default 40)
   — the registration carries its own embedded specification, "Definition of
   tab-separated-values (tsv)": the nameline requirement, the
   constant-field-count rule ("the number of tabs per line must be
-  constant"), and the BNF `tsv ::= nameline record+`. TRS's nameline
-  follows it directly; the typed schema line is TRS's addition.
+  constant"), and the BNF `tsv ::= nameline record+`. ASV's nameline
+  follows it directly; the typed schema line is ASV's addition.
 - RFC 4180, "Common Format and MIME Type for Comma-Separated Values
   (CSV)", <https://www.rfc-editor.org/rfc/rfc4180> — the CSV grammar the
   comparison table refers to.

@@ -1,3 +1,3 @@
-module text-rows-spec
+module asv
 
 go 1.27

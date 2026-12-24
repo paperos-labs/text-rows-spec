@@ -10,17 +10,17 @@ import (
 	"strings"
 )
 
-// Field is one cell of a Table. Null is the TRS positive-null (NAK);
-// it is only ever true for TRS input. Empty Value with Null=false is
+// Field is one cell of a Table. Null is the ASV positive-null (NAK);
+// it is only ever true for ASV input. Empty Value with Null=false is
 // the type's zero value.
 type Field struct {
 	Value string
 	Null  bool
 }
 
-// Table is the common in-memory form of TRS, CSV, and TSV input.
+// Table is the common in-memory form of ASV, CSV, and TSV input.
 // Header is the nameline (or the CSV/TSV first row). Types is the
-// TRS schema line ("text"/"binary") and is nil for CSV/TSV input.
+// ASV schema line ("text"/"binary") and is nil for CSV/TSV input.
 type Table struct {
 	Header []string
 	Types  []string
@@ -39,8 +39,8 @@ func parse(format string, in []byte) (*Table, error) {
 		return nil, errEmpty
 	}
 	switch format {
-	case "trs":
-		return parseTRS(in)
+	case "asv":
+		return parseASV(in)
 	case "csv":
 		return parseCSV(in)
 	case "tsv":
@@ -51,7 +51,7 @@ func parse(format string, in []byte) (*Table, error) {
 
 func detectFormat(in []byte) string {
 	if bytes.ContainsAny(in, string([]byte{us, rs})) {
-		return "trs"
+		return "asv"
 	}
 	first := in
 	if i := bytes.IndexByte(in, '\n'); i >= 0 {
@@ -63,9 +63,9 @@ func detectFormat(in []byte) string {
 	return "csv"
 }
 
-// ---- TRS ----
+// ---- ASV ----
 
-func parseTRS(in []byte) (*Table, error) {
+func parseASV(in []byte) (*Table, error) {
 	parts := bytes.Split(in, []byte{rs})
 	if len(parts) < 2 {
 		return nil, errors.New("missing schema line")
@@ -119,7 +119,7 @@ func parseTRS(in []byte) (*Table, error) {
 	return tab, nil
 }
 
-func writeTRS(w io.Writer, tab *Table) error {
+func writeASV(w io.Writer, tab *Table) error {
 	var b bytes.Buffer
 	b.WriteString(strings.Join(tab.Header, string(rune(us))))
 	b.WriteByte(rs)

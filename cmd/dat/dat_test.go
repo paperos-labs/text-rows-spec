@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const trsExample = "name\x1fnote\x1fpayload\x1e" +
+const asvExample = "name\x1fnote\x1fpayload\x1e" +
 	"text\x1ftext\x1fbinary\x1e" +
 	"alice\x1f\x15\x1f00ff00\x1e" +
 	"bo\x1ab\x1f\x1fdeadbeef"
@@ -20,8 +20,8 @@ func mustParse(t *testing.T, format, in string) *Table {
 	return tab
 }
 
-func TestParseTRSExample(t *testing.T) {
-	tab := mustParse(t, "trs", trsExample)
+func TestParseASVExample(t *testing.T) {
+	tab := mustParse(t, "asv", asvExample)
 	if len(tab.Header) != 3 || tab.Header[2] != "payload" {
 		t.Fatalf("header: %v", tab.Header)
 	}
@@ -39,19 +39,19 @@ func TestParseTRSExample(t *testing.T) {
 	}
 }
 
-func TestTRSRoundTrip(t *testing.T) {
-	tab := mustParse(t, "trs", trsExample)
+func TestASVRoundTrip(t *testing.T) {
+	tab := mustParse(t, "asv", asvExample)
 	var b bytes.Buffer
-	if err := writeTRS(&b, tab); err != nil {
+	if err := writeASV(&b, tab); err != nil {
 		t.Fatal(err)
 	}
-	if b.String() != trsExample {
-		t.Errorf("round trip mismatch:\n got %q\nwant %q", b.String(), trsExample)
+	if b.String() != asvExample {
+		t.Errorf("round trip mismatch:\n got %q\nwant %q", b.String(), asvExample)
 	}
 }
 
 func TestPrintTable(t *testing.T) {
-	tab := mustParse(t, "trs", trsExample)
+	tab := mustParse(t, "asv", asvExample)
 	var b bytes.Buffer
 	if err := printTable(&b, tab, 0); err != nil {
 		t.Fatal(err)
@@ -95,8 +95,8 @@ func TestCSVRoundTrip(t *testing.T) {
 	}
 }
 
-func TestTRStoCSVNullBecomesEmpty(t *testing.T) {
-	tab := mustParse(t, "trs", trsExample)
+func TestASVtoCSVNullBecomesEmpty(t *testing.T) {
+	tab := mustParse(t, "asv", asvExample)
 	var b bytes.Buffer
 	if err := writeCSV(&b, tab); err != nil {
 		t.Fatal(err)
@@ -126,10 +126,10 @@ func TestTSVJSONEncoding(t *testing.T) {
 	}
 }
 
-func TestCSVtoTRSAllText(t *testing.T) {
+func TestCSVtoASVAllText(t *testing.T) {
 	tab := mustParse(t, "csv", "a,b\r\n1,2\r\n")
 	var b bytes.Buffer
-	if err := writeTRS(&b, tab); err != nil {
+	if err := writeASV(&b, tab); err != nil {
 		t.Fatal(err)
 	}
 	want := "a\x1fb\x1etext\x1ftext\x1e1\x1f2"
@@ -143,7 +143,7 @@ func TestDetectFormat(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"a\x1fb\x1etext\x1ftext\x1e1", "trs"},
+		{"a\x1fb\x1etext\x1ftext\x1e1", "asv"},
 		{"a\tb\n1\t2\n", "tsv"},
 		{"a,b\n1,2\n", "csv"},
 		{"onlycol\n1\n", "csv"},
@@ -160,13 +160,13 @@ func TestParseErrors(t *testing.T) {
 		format string
 		in     string
 	}{
-		{"trs", ""},
-		{"trs", "a"},
-		{"trs", "a\x1etext\x1e"},
-		{"trs", "a\x1fb\x1etext\x1e1"},
-		{"trs", "a\x1eweird\x1e1"},
-		{"trs", "a!\x1ebinary\x1eAB"},
-		{"trs", "a\x1etext\x1e\x15\x15"},
+		{"asv", ""},
+		{"asv", "a"},
+		{"asv", "a\x1etext\x1e"},
+		{"asv", "a\x1fb\x1etext\x1e1"},
+		{"asv", "a\x1eweird\x1e1"},
+		{"asv", "a!\x1ebinary\x1eAB"},
+		{"asv", "a\x1etext\x1e\x15\x15"},
 		{"csv", ""},
 		{"tsv", "a\tb\n1\n"},
 	}
