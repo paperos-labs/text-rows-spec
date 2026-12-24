@@ -517,6 +517,32 @@ func sanitize(b []byte) []byte {
 }
 ```
 
+## Tools
+
+`cmd/dat` is a bat-like viewer and converter for TRS (and CSV/TSV):
+
+```sh
+go run ./cmd/dat/ file.trs            # aligned table (stdin if no file)
+dat -from csv -to tsv < data.csv      # convert; flags precede the file
+dat -from auto -max-width 30 file.trs # wrap cells at 30 runes (default 40)
+```
+
+- **Table**: equal column widths from the widest cell; cells wrap
+  (word boundaries, hard-breaking long words) within their column.
+  Nulls display as `<null>`; for TRS input the schema line is shown as a
+  second header row. `-max-width 0` disables wrapping.
+- **TRS → CSV** (RFC 4180, CRLF): nulls have no CSV form and write as
+  empty fields (indistinguishable from zero values); binary columns keep
+  their hex representation.
+- **TRS/CSV → TSV** (IANA): fields containing TAB or NEWLINE are
+  JSON-encoded (`"has\ttab"`); nulls write as empty, like CSV.
+- **CSV/TSV → TRS**: all columns become `text` (neither format carries
+  types); US/RS/NAK in a field are SUB-sanitized per the serialization
+  rules. TSV fields that are valid JSON strings are decoded; invalid
+  JSON is kept literally.
+- `-from auto` (default) detects TRS by the presence of US/RS, TSV by a
+  TAB in the first line, otherwise CSV.
+
 ## Open questions
 
 - Type vocabulary: the schema line defines only `text` and `binary`.
